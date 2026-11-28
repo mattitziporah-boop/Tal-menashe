@@ -83,11 +83,6 @@
       transform: translateY(-1px);
     }
 
-    .save-all-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
     .controls-bar {
       position: sticky;
       top: 12px;
@@ -319,6 +314,18 @@
       font-size: 1.05rem;
       display: none;
     }
+
+    .retry-btn {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Heebo', sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -379,4 +386,523 @@
     let currentSort = 'lastname';
     let currentFilter = '';
 
-    const WA_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 6.
+    const WA_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg>`;
+    const VCARD_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>`;
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeVCardVal(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    }
+
+    function buildSingleVCardBlock({ firstName, lastName, phone, note }) {
+      const first = (firstName || '').trim();
+      const last = (lastName || '').trim();
+      const digits = (phone || '').replace(/\D/g, '');
+      const intlPhone = digits.startsWith('0') ? '+972' + digits.slice(1) : phone;
+
+      const baseName = [first, last].filter(Boolean).join(' ') || 'איש קשר';
+      const fnDisplay = `${baseName}, ${SUFFIX_TEXT}`;
+
+      const lines = [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        `N:${escapeVCardVal(last)};${escapeVCardVal(first)};;;${escapeVCardVal(SUFFIX_TEXT)}`,
+        `FN:${escapeVCardVal(fnDisplay)}`,
+        `TEL;TYPE=CELL:${intlPhone}`
+      ];
+      if (note) {
+        lines.push(`NOTE:${escapeVCardVal(note)}`);
+      }
+      lines.push('END:VCARD');
+      return lines.join('\r\n');
+    }
+
+    function triggerVCardDownload(vcfContent, filename) {
+      const blob = new Blob([vcfContent], { type: 'text/vcard;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function downloadSingleVCard(firstName, lastName, phone, note) {
+      const vcf = buildSingleVCardBlock({ firstName, lastName, phone, note });
+      const cleanFileBase = [firstName, lastName, SUFFIX_TEXT]
+        .filter(Boolean)
+        .join('_')
+        .replace(/[\\/:*?"<>|]/g, '') || 'contact';
+      triggerVCardDownload(vcf, `${cleanFileBase}.vcf`);
+    }
+
+    function collectAllContacts() {
+      const all = [];
+
+      roles.forEach(item => {
+        if (!item.phone) return;
+        const firstName = item.name ? `${item.name} (${item.role})` : item.role;
+        all.push({
+          firstName,
+          lastName: '',
+          phone: item.phone,
+          note: SUFFIX_TEXT
+        });
+      });
+
+      families.forEach(f => {
+        const noteText = f.plot ? `מגרש ${f.plot}` : '';
+        if (f.husband && f.husband.phone) {
+          all.push({
+            firstName: f.husband.name || 'בעל',
+            lastName: f.last || '',
+            phone: f.husband.phone,
+            note: noteText
+          });
+        }
+        if (f.wife && f.wife.phone) {
+          all.push({
+            firstName: f.wife.name || 'אישה',
+            lastName: f.last || '',
+            phone: f.wife.phone,
+            note: noteText
+          });
+        }
+      });
+
+      extraContacts.forEach(item => {
+        if (item.husband_phone) {
+          all.push({
+            firstName: item.husband_name || 'איש קשר',
+            lastName: '',
+            phone: item.husband_phone,
+            note: ''
+          });
+        }
+        if (item.wife_phone) {
+          all.push({
+            firstName: item.wife_name || 'אשת קשר',
+            lastName: '',
+            phone: item.wife_phone,
+            note: ''
+          });
+        }
+      });
+
+      return all;
+    }
+
+    function downloadAllVCards() {
+      const all = collectAllContacts();
+      if (all.length === 0) return;
+      const combinedVcf = all.map(c => buildSingleVCardBlock(c)).join('\r\n');
+      triggerVCardDownload(combinedVcf, 'אנשי_קשר_טל_מנשה.vcf');
+    }
+
+    function buildActionsHtml(phone, firstName, lastName, note) {
+      if (!phone) return '';
+      const digits = phone.replace(/\D/g, '');
+      const waDigits = digits.startsWith('0') ? '972' + digits.slice(1) : digits;
+      return `
+        <div class="actions">
+          <a href="tel:${escapeAttr(digits)}" class="phone-link">${escapeHtml(phone)}</a>
+          <a href="https://wa.me/${escapeAttr(waDigits)}" target="_blank" rel="noopener" class="icon-btn wa-btn" title="שליחת הודעת וואטסאפ" aria-label="וואטסאפ">${WA_ICON}</a>
+          <button type="button" class="icon-btn vcard-btn" title="הוספה לאנשי קשר בטלפון" aria-label="הוספת איש קשר" data-first="${escapeAttr(firstName)}" data-last="${escapeAttr(lastName)}" data-phone="${escapeAttr(phone)}" data-note="${escapeAttr(note || '')}">${VCARD_ICON}</button>
+        </div>
+      `;
+    }
+
+    function normPhone(raw) {
+      if (!raw) return '';
+      let s = String(raw).trim();
+      if (!s) return '';
+      let digits = s.replace(/\D/g, '');
+      if (digits.startsWith('972')) digits = '0' + digits.slice(3);
+      if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+      return s;
+    }
+
+    function matchesQuery(fields, rawQuery) {
+      const q = rawQuery.trim().toLowerCase();
+      if (!q) return true;
+
+      const textHaystack = fields.filter(Boolean).join(' ').toLowerCase();
+      if (textHaystack.includes(q)) return true;
+
+      const qDigits = q.replace(/\D/g, '');
+      if (qDigits.length >= 2) {
+        const digitsHaystack = fields.filter(Boolean).join(' ').replace(/\D/g, '');
+        if (digitsHaystack.includes(qDigits)) return true;
+      }
+      return false;
+    }
+
+    function parseCSV(text) {
+      const cleanText = text.replace(/^\uFEFF/, '');
+      const rows = [];
+      let row = [];
+      let val = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < cleanText.length; i++) {
+        const ch = cleanText[i];
+        const next = cleanText[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            val += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            val += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(val.trim());
+            val = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(val.trim());
+            rows.push(row);
+            row = [];
+            val = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(val.trim());
+            rows.push(row);
+            row = [];
+            val = '';
+          } else {
+            val += ch;
+          }
+        }
+      }
+
+      if (val.length > 0 || row.length > 0) {
+        row.push(val.trim());
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function applySheetData(rows) {
+      if (!rows || rows.length < 2) return;
+
+      const parsedRoles = [];
+      const parsedFamilies = [];
+      const parsedExtra = [];
+
+      const header = rows[0].map(h => h.trim());
+      const roleColIdx = header.findIndex(h => h.includes('תפקיד'));
+
+      if (roleColIdx !== -1) {
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.every(c => !c)) continue;
+          const roleDesc = (r[roleColIdx] || '').trim();
+          const lastOrName = (r[0] || '').trim();
+          const firstOrPhone = (r[1] || '').trim();
+          const phoneVal = normPhone(r[3] || r[2] || '');
+
+          if (roleDesc) {
+            const fullName = `${firstOrPhone} ${lastOrName.replace(/\(בעל תפקיד\)|\(בעלת תפקיד\)/g, '').trim()}`.trim();
+            parsedRoles.push({ name: fullName, role: roleDesc, phone: phoneVal });
+          }
+        }
+      }
+
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.every(c => !c)) continue;
+
+        const last = (r[0] || '').trim();
+        const plot = (r[1] || '').trim();
+        const hName = (r[2] || '').trim();
+        const hPhone = normPhone(r[3] || '');
+        const wName = (r[4] || '').trim();
+        const wPhone = normPhone(r[5] || '');
+
+        if (roleColIdx !== -1 && (r[roleColIdx] || '').trim()) continue;
+
+        if (last || plot) {
+          const fam = { last, plot };
+          if (hName || hPhone) fam.husband = { name: hName, phone: hPhone };
+          if (wName || wPhone) fam.wife = { name: wName, phone: wPhone };
+          parsedFamilies.push(fam);
+        } else if (hName || hPhone || wName || wPhone) {
+          parsedExtra.push({
+            index: i + 1,
+            husband_name: hName,
+            husband_phone: hPhone,
+            wife_name: wName,
+            wife_phone: wPhone
+          });
+        }
+      }
+
+      families = parsedFamilies;
+      roles = parsedRoles;
+      extraContacts = parsedExtra;
+
+      document.getElementById('subtitleCount').textContent = `${families.length} משפחות`;
+
+      const totalContactsCount = collectAllContacts().length;
+      const saveAllBtn = document.getElementById('saveAllBtn');
+      if (totalContactsCount > 0) {
+        saveAllBtn.style.display = 'inline-flex';
+        document.getElementById('saveAllLabel').textContent = `שמירת כל אנשי הקשר לטלפון (${totalContactsCount})`;
+      } else {
+        saveAllBtn.style.display = 'none';
+      }
+    }
+
+    function renderRoles() {
+      const card = document.getElementById('rolesCard');
+      const container = document.getElementById('rolesList');
+
+      const filteredRoles = roles.filter(item =>
+        matchesQuery([item.name, item.role, item.phone], currentFilter)
+      );
+
+      if (filteredRoles.length === 0) {
+        card.style.display = 'none';
+        container.innerHTML = '';
+        return 0;
+      }
+
+      card.style.display = 'block';
+      container.innerHTML = filteredRoles.map(item => {
+        const titleHtml = item.name
+          ? `<span class="role-name">${escapeHtml(item.name)}</span> – <span class="role-desc">${escapeHtml(item.role)}</span>`
+          : `<span class="role-name">${escapeHtml(item.role)}</span>`;
+        const firstName = item.name ? `${item.name} (${item.role})` : item.role;
+        return `
+          <div class="role-row">
+            <div class="role-info">${titleHtml}</div>
+            ${buildActionsHtml(item.phone, firstName, '', '')}
+          </div>
+        `;
+      }).join('');
+      return filteredRoles.length;
+    }
+
+    function comparePlots(aPlot, bPlot) {
+      if (!aPlot && !bPlot) return 0;
+      if (!aPlot) return 1;
+      if (!bPlot) return -1;
+      const [aMain, aSub = '0'] = aPlot.split('/');
+      const [bMain, bSub = '0'] = bPlot.split('/');
+      const mainDiff = parseInt(aMain, 10) - parseInt(bMain, 10);
+      if (!isNaN(mainDiff) && mainDiff !== 0) return mainDiff;
+      const subDiff = parseInt(aSub, 10) - parseInt(bSub, 10);
+      if (!isNaN(subDiff) && subDiff !== 0) return subDiff;
+      return aPlot.localeCompare(bPlot, 'he');
+    }
+
+    function renderFamilies() {
+      const container = document.getElementById('familiesList');
+
+      let list = families.filter(f =>
+        matchesQuery([
+          f.last,
+          f.plot,
+          f.husband?.name,
+          f.husband?.phone,
+          f.wife?.name,
+          f.wife?.phone
+        ], currentFilter)
+      );
+
+      list.sort((a, b) => {
+        if (currentSort === 'plot') {
+          const pCmp = comparePlots(a.plot, b.plot);
+          if (pCmp !== 0) return pCmp;
+        }
+        return (a.last || '').localeCompare(b.last || '', 'he');
+      });
+
+      if (list.length === 0) {
+        container.innerHTML = '';
+        return 0;
+      }
+
+      container.innerHTML = list.map(f => {
+        const headerTitle = f.plot
+          ? `משפחת ${escapeHtml(f.last)} <span style="font-weight:500; color:#64748b; font-size:0.95rem;">(מגרש ${escapeHtml(f.plot)})</span>`
+          : `משפחת ${escapeHtml(f.last)}`;
+
+        const noteText = f.plot ? `מגרש ${f.plot}` : '';
+
+        let rowsHtml = '';
+        if (f.husband && (f.husband.name || f.husband.phone)) {
+          rowsHtml += `
+            <div class="contact-row">
+              <span class="husband-label">${escapeHtml(f.husband.name || 'בעל')}</span>
+              ${buildActionsHtml(f.husband.phone, f.husband.name || 'בעל', f.last || '', noteText)}
+            </div>
+          `;
+        }
+        if (f.wife && (f.wife.name || f.wife.phone)) {
+          rowsHtml += `
+            <div class="contact-row">
+              <span class="wife-label">${escapeHtml(f.wife.name || 'אישה')}</span>
+              ${buildActionsHtml(f.wife.phone, f.wife.name || 'אישה', f.last || '', noteText)}
+            </div>
+          `;
+        }
+
+        return `
+          <article class="card">
+            <div class="family-header">${headerTitle}</div>
+            ${rowsHtml}
+          </article>
+        `;
+      }).join('');
+      return list.length;
+    }
+
+    function renderExtra() {
+      const section = document.getElementById('extraSection');
+      const container = document.getElementById('extraList');
+
+      const filteredExtra = extraContacts.filter(item =>
+        matchesQuery([
+          item.husband_name,
+          item.husband_phone,
+          item.wife_name,
+          item.wife_phone
+        ], currentFilter)
+      );
+
+      if (filteredExtra.length === 0) {
+        section.style.display = 'none';
+        container.innerHTML = '';
+        return 0;
+      }
+
+      section.style.display = 'block';
+      document.getElementById('extraToggleLabel').textContent =
+        `רשומות נוספות (${filteredExtra.length} שורות ללא שם משפחה / מגרש)`;
+
+      if (currentFilter.trim()) {
+        container.classList.add('open');
+        document.getElementById('extraArrow').textContent = '▲';
+      }
+
+      container.innerHTML = filteredExtra.map(item => {
+        let rowsHtml = '';
+        if (item.husband_name || item.husband_phone) {
+          rowsHtml += `
+            <div class="contact-row">
+              <span class="husband-label">${escapeHtml(item.husband_name || 'ללא שם')}</span>
+              ${buildActionsHtml(item.husband_phone, item.husband_name || 'איש קשר', '', '')}
+            </div>
+          `;
+        }
+        if (item.wife_name || item.wife_phone) {
+          rowsHtml += `
+            <div class="contact-row">
+              <span class="wife-label">${escapeHtml(item.wife_name || 'ללא שם')}</span>
+              ${buildActionsHtml(item.wife_phone, item.wife_name || 'אשת קשר', '', '')}
+            </div>
+          `;
+        }
+        return `<div class="card">${rowsHtml}</div>`;
+      }).join('');
+      return filteredExtra.length;
+    }
+
+    function renderAll() {
+      const rolesCount = renderRoles();
+      const famCount = renderFamilies();
+      const extraCount = renderExtra();
+
+      const emptyState = document.getElementById('emptyState');
+      const hasData = roles.length > 0 || families.length > 0 || extraContacts.length > 0;
+      emptyState.style.display = (hasData && rolesCount === 0 && famCount === 0 && extraCount === 0) ? 'block' : 'none';
+    }
+
+    async function loadFromGoogleSheets() {
+      const subEl = document.getElementById('subtitleCount');
+      subEl.textContent = 'טוען נתונים…';
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+      try {
+        const sep = SHEET_CSV_URL.includes('?') ? '&' : '?';
+        const res = await fetch(`${SHEET_CSV_URL}${sep}_t=${Date.now()}`, {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const csvText = await res.text();
+        const rows = parseCSV(csvText);
+        applySheetData(rows);
+        renderAll();
+      } catch (err) {
+        clearTimeout(timeoutId);
+        console.error('Failed to load from Google Sheets:', err);
+        subEl.innerHTML = `שגיאה בטעינת הנתונים <br><button type="button" class="retry-btn" id="retryBtn">נסי שוב</button>`;
+        const retryBtn = document.getElementById('retryBtn');
+        if (retryBtn) {
+          retryBtn.addEventListener('click', loadFromGoogleSheets);
+        }
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const vcardBtn = e.target.closest('.vcard-btn');
+      if (vcardBtn) {
+        downloadSingleVCard(
+          vcardBtn.dataset.first,
+          vcardBtn.dataset.last,
+          vcardBtn.dataset.phone,
+          vcardBtn.dataset.note
+        );
+      }
+    });
+
+    document.getElementById('saveAllBtn').addEventListener('click', downloadAllVCards);
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      currentFilter = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('sortLastNameBtn').addEventListener('click', () => {
+      currentSort = 'lastname';
+      document.getElementById('sortLastNameBtn').classList.add('active');
+      document.getElementById('sortPlotBtn').classList.remove('active');
+      renderFamilies();
+    });
+
+    document.getElementById('sortPlotBtn').addEventListener('click', () => {
+      currentSort = 'plot';
+      document.getElementById('sortPlotBtn').classList.add('active');
+      document.getElementById('sortLastNameBtn').classList.remove('active');
+      renderFamilies();
+    });
+
+    document.getElementById('extraToggle').addEventListener('click', () => {
+      const list = document.getElementById('extraList');
+      const arrow = document.getElementById('extraArrow');
+      const isOpen = list.classList.toggle('open');
+      arrow.textContent = isOpen ? '▲' : '▼';
+    });
+
+    loadFromGoogleSheets();
+  </script>
+</body>
+</html>
