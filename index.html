@@ -254,6 +254,7 @@
 
     .extra-section {
       margin-top: 28px;
+      display: none;
     }
 
     .extra-toggle {
@@ -295,7 +296,7 @@
   <div class="container">
     <header>
       <h1>📞 דף קשר טל מנשה</h1>
-      <div class="subtitle" id="subtitleCount">49 משפחות</div>
+      <div class="subtitle" id="subtitleCount">טוען נתונים…</div>
     </header>
 
     <div class="controls-bar">
@@ -317,7 +318,7 @@
       </div>
     </div>
 
-    <section class="card roles-card" id="rolesCard">
+    <section class="card roles-card" id="rolesCard" style="display:none;">
       <div class="roles-title">📋 בעלי תפקידים</div>
       <div id="rolesList"></div>
     </section>
@@ -327,7 +328,7 @@
 
     <section class="extra-section" id="extraSection">
       <button type="button" class="extra-toggle" id="extraToggle">
-        <span id="extraToggleLabel">רשומות נוספות מהקובץ (18 שורות ללא שם משפחה / מגרש)</span>
+        <span id="extraToggleLabel">רשומות נוספות</span>
         <span id="extraArrow">▼</span>
       </button>
       <div class="extra-list" id="extraList"></div>
@@ -337,9 +338,9 @@
   <script>
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQPtKaciRSyjBVhIS489gLJq3vYE1g0qK77K2Fbv7VlHq-lVMOcnLgwyUpw1kRNeRa2R2m_5nI6uzMf/pub?output=csv";
 
-    let roles = [{"name": "מתן בצלאל", "role": "מנהל פרויקט - טל מנשה", "phone": "052-4540088"}, {"name": "אלי ליפשיץ", "role": "יו\"ר היישוב - טל מנשה", "phone": "052-2972689"}, {"name": "אברהם סבג", "role": "מנהל שטח - טל מנשה", "phone": "054-6240530"}, {"name": "ליאת שורץ", "role": "רכזת הקליטה", "phone": "052-3795012"}, {"name": "", "role": "מזכירות טלמש", "phone": "055-5569989"}, {"name": "", "role": "פניות תושבים למועצה אזורית שומרון", "phone": "052-5869351"}];
-    let families = [{"last": "אביטן", "plot": "", "wife": {"name": "אדווה", "phone": "055-6603694"}}, {"last": "אביקם", "plot": "", "husband": {"name": "מנחם", "phone": "052-8308366"}, "wife": {"name": "הילה", "phone": "052-4729003"}}, {"last": "אבנרי", "plot": "122/2", "husband": {"name": "דרור", "phone": "054-4981523"}, "wife": {"name": "אפרת", "phone": "054-4858022"}}, {"last": "אורקיס", "plot": "135", "husband": {"name": "אלעד", "phone": "054-4829288"}, "wife": {"name": "אוראל", "phone": ""}}, {"last": "אפללו", "plot": "263/3", "husband": {"name": "יעקב", "phone": "052-3341519"}}, {"last": "ארג'י", "plot": "124", "wife": {"name": "אתי", "phone": "050-9374200"}}, {"last": "אשכנזי", "plot": "", "wife": {"name": "עמליה", "phone": "054-2121001"}, "husband": {"name": "אלון", "phone": "050-2333123"}}, {"last": "ביטון", "plot": "264/2"}, {"last": "בן-שלו", "plot": "", "husband": {"name": "נתנאל", "phone": "052-6337617"}}, {"last": "בריד", "plot": "127", "husband": {"name": "אליעזר", "phone": "054-7671445"}, "wife": {"name": "טלי-הודיה", "phone": "054-7973072"}}, {"last": "גורן", "plot": "", "husband": {"name": "אלעד", "phone": "052-5234298"}, "wife": {"name": "הדסה", "phone": "052-5688239"}}, {"last": "גרינולד", "plot": "262/3"}, {"last": "דנן", "plot": "", "wife": {"name": "עדי", "phone": "050-2623239"}}, {"last": "הררי", "plot": "", "husband": {"name": "שמעון", "phone": "052-8875089"}, "wife": {"name": "טלי", "phone": "050-7813317"}}, {"last": "זורע", "plot": "263/1", "wife": {"name": "אביטל", "phone": "054-5924277"}}, {"last": "חזן", "plot": "128", "wife": {"name": "מיכל", "phone": "052-5870738"}}, {"last": "חזן", "plot": "", "wife": {"name": "שירה", "phone": "050-7804248"}}, {"last": "חפץ", "plot": "", "husband": {"name": "איתי", "phone": "054-7841934"}, "wife": {"name": "אורית", "phone": "055-5689577"}}, {"last": "יצחק", "plot": "129"}, {"last": "יצחק", "plot": "", "wife": {"name": "ימית", "phone": "054-2054496"}}, {"last": "מימון", "plot": "125", "wife": {"name": "מוריה", "phone": "050-8551995"}}, {"last": "מכלוף", "plot": "266/4", "husband": {"name": "משה", "phone": "050-3233134"}}, {"last": "מנס", "plot": "262/1", "husband": {"name": "אורי", "phone": "053-6435302"}}, {"last": "מרסרון", "plot": "265/2", "wife": {"name": "עדי", "phone": "052-4314121"}}, {"last": "מרציאנו", "plot": "265/1", "wife": {"name": "סיון", "phone": "054-7496415"}}, {"last": "מרשה", "plot": "264/4", "husband": {"name": "מאור", "phone": "052-3450100"}, "wife": {"name": "מזל", "phone": "052-8990402"}}, {"last": "משעלי", "plot": "", "husband": {"name": "ינון", "phone": "052-8984767"}}, {"last": "נגה", "plot": "", "husband": {"name": "אביחי", "phone": "054-2860524"}, "wife": {"name": "חגית", "phone": "054-9964435"}}, {"last": "נחשוני", "plot": "265/4", "husband": {"name": "עמיחי", "phone": "053-2816781"}, "wife": {"name": "מוריה", "phone": "054-2433463"}}, {"last": "ניימן", "plot": "131", "husband": {"name": "בנימין ולועל", "phone": "050-5780752"}, "wife": {"name": "טלי", "phone": "052-8602698"}}, {"last": "נמני", "plot": "264/3", "husband": {"name": "אלדד", "phone": "052-4546772"}}, {"last": "סילברמן", "plot": "", "husband": {"name": "ניצן", "phone": "054-5793719"}, "wife": {"name": "מעיין", "phone": "052-8966162"}}, {"last": "עזרן", "plot": "", "husband": {"name": "ליאור", "phone": "052-4783416"}}, {"last": "עידן", "plot": "121", "husband": {"name": "מיכאל", "phone": "058-6607550"}, "wife": {"name": "עדי", "phone": "054-6753575"}}, {"last": "עמרם", "plot": "", "husband": {"name": "אילון", "phone": "052-6231550"}, "wife": {"name": "אוריה", "phone": "053-3321993"}}, {"last": "פינחס", "plot": "", "husband": {"name": "גיא", "phone": "054-2347258"}}, {"last": "פרידמן", "plot": "265/3", "husband": {"name": "מתי", "phone": "054-4821028"}, "wife": {"name": "ציפורה", "phone": "054-7773500"}}, {"last": "פרנס", "plot": "130", "husband": {"name": "אביאל", "phone": "052-4442288"}, "wife": {"name": "רננה", "phone": ""}}, {"last": "פתחיה", "plot": "142/1", "husband": {"name": "אביתר", "phone": "054-6134041"}, "wife": {"name": "ימית", "phone": "050-3541428"}}, {"last": "צגהון", "plot": "", "husband": {"name": "תמיר", "phone": "054-3314100"}, "wife": {"name": "אלה", "phone": "050-4718170"}}, {"last": "צדרבוים", "plot": "262/2", "husband": {"name": "דובי", "phone": "054-6618182"}, "wife": {"name": "רבקי", "phone": "054-8843094"}}, {"last": "רבינוביץ", "plot": "122/1", "husband": {"name": "יחזקאל", "phone": "054-7720069"}, "wife": {"name": "רחלי", "phone": "054-2567511"}}, {"last": "רוזנבלום", "plot": "262/4", "husband": {"name": "אראל", "phone": "058-7369369"}, "wife": {"name": "אפרת", "phone": "050-7580596"}}, {"last": "רפאלי", "plot": "123", "wife": {"name": "לבנת", "phone": "052-7710326"}}, {"last": "שושן", "plot": "126", "husband": {"name": "ישראל", "phone": "052-7501733"}}, {"last": "שחר", "plot": "268/3", "husband": {"name": "דביר", "phone": "052-6560709"}, "wife": {"name": "אביה", "phone": "055-6694943"}}, {"last": "שטרסברג", "plot": "264/1", "husband": {"name": "שלום", "phone": "054-8344537"}}, {"last": "שמיר", "plot": "", "husband": {"name": "ניר", "phone": "052-2279988"}}, {"last": "תבורי", "plot": "267/3", "husband": {"name": "ידידיה", "phone": "052-3371422"}, "wife": {"name": "יעל", "phone": "054-3330197"}}];
-    let extraContacts = [{"index": 50, "husband_name": "אוראל", "husband_phone": "055-5572320", "wife_name": "", "wife_phone": ""}, {"index": 51, "husband_name": "אורי.ר.", "husband_phone": "052-3003650", "wife_name": "", "wife_phone": ""}, {"index": 52, "husband_name": "", "husband_phone": "", "wife_name": "אורלי", "wife_phone": "050-6449545"}, {"index": 53, "husband_name": "אלון", "husband_phone": "050-2333123", "wife_name": "", "wife_phone": ""}, {"index": 54, "husband_name": "אלמוג משכנתאות", "husband_phone": "050-9049033", "wife_name": "", "wife_phone": ""}, {"index": 55, "husband_name": "", "husband_phone": "", "wife_name": "הודיה", "wife_phone": "054-2504900"}, {"index": 56, "husband_name": "", "husband_phone": "", "wife_name": "הילה", "wife_phone": "050-7913571"}, {"index": 57, "husband_name": "", "husband_phone": "", "wife_name": "ליאורה", "wife_phone": "053-3512938"}, {"index": 58, "husband_name": "משה", "husband_phone": "050-6091860", "wife_name": "", "wife_phone": ""}, {"index": 59, "husband_name": "נועם", "husband_phone": "050-5801016", "wife_name": "", "wife_phone": ""}, {"index": 60, "husband_name": "נריה", "husband_phone": "052-8056464", "wife_name": "", "wife_phone": ""}, {"index": 61, "husband_name": "", "husband_phone": "", "wife_name": "עליזה", "wife_phone": "050-6480686"}, {"index": 62, "husband_name": "", "husband_phone": "", "wife_name": "צילה", "wife_phone": "054-7998150"}, {"index": 63, "husband_name": "", "husband_phone": "", "wife_name": "רותם", "wife_phone": "052-5230645"}, {"index": 64, "husband_name": "שילה", "husband_phone": "052-3987421", "wife_name": "", "wife_phone": ""}, {"index": 65, "husband_name": "", "husband_phone": "", "wife_name": "תמר", "wife_phone": "052-3121538"}, {"index": 66, "husband_name": "", "husband_phone": "054-8346049", "wife_name": "", "wife_phone": ""}, {"index": 67, "husband_name": "", "husband_phone": "052-3121399", "wife_name": "", "wife_phone": ""}];
+    let roles = [];
+    let families = [];
+    let extraContacts = [];
 
     let currentSort = 'lastname';
     let currentFilter = '';
@@ -366,9 +367,7 @@
         `N:;${cleanName};;;`,
         `TEL;TYPE=CELL:${intlPhone}`
       ];
-      if (note) {
-        vcfLines.push(`NOTE:${note}`);
-      }
+      if (note) vcfLines.push(`NOTE:${note}`);
       vcfLines.push('END:VCARD');
 
       const blob = new Blob([vcfLines.join('\r\n')], { type: 'text/vcard;charset=utf-8' });
@@ -400,12 +399,8 @@
       let s = String(raw).trim();
       if (!s) return '';
       let digits = s.replace(/\D/g, '');
-      if (digits.startsWith('972')) {
-        digits = '0' + digits.slice(3);
-      }
-      if (digits.length === 10) {
-        return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-      }
+      if (digits.startsWith('972')) digits = '0' + digits.slice(3);
+      if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
       return s;
     }
 
@@ -480,11 +475,7 @@
 
           if (roleDesc) {
             const fullName = `${firstOrPhone} ${lastOrName.replace(/\(בעל תפקיד\)|\(בעלת תפקיד\)/g, '').trim()}`.trim();
-            parsedRoles.push({
-              name: fullName,
-              role: roleDesc,
-              phone: phoneVal
-            });
+            parsedRoles.push({ name: fullName, role: roleDesc, phone: phoneVal });
           }
         }
       }
@@ -518,17 +509,20 @@
         }
       }
 
-      if (parsedFamilies.length > 0) {
-        families = parsedFamilies;
-        document.getElementById('subtitleCount').textContent = `${families.length} משפחות`;
-      }
-      if (parsedRoles.length > 0) {
-        roles = parsedRoles;
-      }
-      if (parsedExtra.length > 0) {
-        extraContacts = parsedExtra;
+      families = parsedFamilies;
+      roles = parsedRoles;
+      extraContacts = parsedExtra;
+
+      document.getElementById('subtitleCount').textContent = `${families.length} משפחות`;
+      document.getElementById('rolesCard').style.display = roles.length > 0 ? 'block' : 'none';
+
+      const extraSection = document.getElementById('extraSection');
+      if (extraContacts.length > 0) {
+        extraSection.style.display = 'block';
         document.getElementById('extraToggleLabel').textContent =
-          `רשומות נוספות מהקובץ (${extraContacts.length} שורות ללא שם משפחה / מגרש)`;
+          `רשומות נוספות (${extraContacts.length} שורות ללא שם משפחה / מגרש)`;
+      } else {
+        extraSection.style.display = 'none';
       }
     }
 
@@ -589,7 +583,7 @@
 
       if (list.length === 0) {
         container.innerHTML = '';
-        emptyState.style.display = 'block';
+        emptyState.style.display = families.length > 0 ? 'block' : 'none';
         return;
       }
 
@@ -668,18 +662,15 @@
         renderFamilies();
         renderExtra();
       } catch (err) {
-        console.warn('Silent fallback to embedded data:', err);
+        console.error('Failed to load from Google Sheets:', err);
+        document.getElementById('subtitleCount').textContent = 'לא ניתן לטעון נתונים כרגע';
       }
     }
 
     document.addEventListener('click', (e) => {
       const vcardBtn = e.target.closest('.vcard-btn');
       if (vcardBtn) {
-        downloadVCard(
-          vcardBtn.dataset.name,
-          vcardBtn.dataset.phone,
-          vcardBtn.dataset.note
-        );
+        downloadVCard(vcardBtn.dataset.name, vcardBtn.dataset.phone, vcardBtn.dataset.note);
       }
     });
 
@@ -709,9 +700,6 @@
       arrow.textContent = isOpen ? '▲' : '▼';
     });
 
-    renderRoles();
-    renderFamilies();
-    renderExtra();
     loadFromGoogleSheets();
   </script>
 </body>
