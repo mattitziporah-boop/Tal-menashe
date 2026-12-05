@@ -377,6 +377,7 @@
 
   <script>
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQPtKaciRSyjBVhIS489gLJq3vYE1g0qK77K2Fbv7VlHq-lVMOcnLgwyUpw1kRNeRa2R2m_5nI6uzMf/pub?output=csv";
+    const ROLES_CSV_URL = "";
     const SUFFIX_TEXT = "טל מנשה";
 
     let roles = [];
@@ -596,7 +597,25 @@
       return rows;
     }
 
-    function applySheetData(rows) {
+    function parseRolesRows(rows) {
+      if (!rows || rows.length < 2) return [];
+      const parsedRoles = [];
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.every(c => !c)) continue;
+        const lastOrRole = (r[0] || '').trim();
+        const firstName = (r[1] || '').trim();
+        const roleDesc = (r[2] || '').trim();
+        const phoneVal = normPhone(r[3] || '');
+        if (roleDesc || phoneVal || firstName || lastOrRole) {
+          const fullName = `${firstName} ${lastOrRole.replace(/\(בעל תפקיד\)|\(בעלת תפקיד\)/g, '').trim()}`.trim();
+          parsedRoles.push({ name: fullName, role: roleDesc, phone: phoneVal });
+        }
+      }
+      return parsedRoles;
+    }
+
+    function applySheetData(rows, rolesRows) {
       if (!rows || rows.length < 2) return;
 
       const parsedRoles = [];
@@ -651,8 +670,9 @@
         }
       }
 
+      const dedicatedRoles = parseRolesRows(rolesRows);
       families = parsedFamilies;
-      roles = parsedRoles;
+      roles = dedicatedRoles.length > 0 ? dedicatedRoles : parsedRoles;
       extraContacts = parsedExtra;
 
       document.getElementById('subtitleCount').textContent = `${families.length} משפחות`;
@@ -833,6 +853,15 @@
       emptyState.style.display = (hasData && rolesCount === 0 && famCount === 0 && extraCount === 0) ? 'block' : 'none';
     }
 
+    async function fetchCsvRows(url, signal) {
+      if (!url) return [];
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(`${url}${sep}_t=${Date.now()}`, { signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const csvText = await res.text();
+      return parseCSV(csvText);
+    }
+
     async function loadFromGoogleSheets() {
       const subEl = document.getElementById('subtitleCount');
       subEl.textContent = 'טוען נתונים…';
@@ -841,15 +870,12 @@
       const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       try {
-        const sep = SHEET_CSV_URL.includes('?') ? '&' : '?';
-        const res = await fetch(`${SHEET_CSV_URL}${sep}_t=${Date.now()}`, {
-          signal: controller.signal
-        });
+        const [rows, rolesRows] = await Promise.all([
+          fetchCsvRows(SHEET_CSV_URL, controller.signal),
+          ROLES_CSV_URL ? fetchCsvRows(ROLES_CSV_URL, controller.signal).catch(() => []) : Promise.resolve([])
+        ]);
         clearTimeout(timeoutId);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const csvText = await res.text();
-        const rows = parseCSV(csvText);
-        applySheetData(rows);
+        applySheetData(rows, rolesRows);
         renderAll();
       } catch (err) {
         clearTimeout(timeoutId);
